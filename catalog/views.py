@@ -20,8 +20,8 @@ from django.views.generic import (
 from users.models import CustomUser
 
 from .forms import ProductFilter, ProductForm
-from .models import Contact, Product
-from .services import get_accessible_products
+from .models import Category, Contact, Product
+from .services import get_accessible_products, get_products_by_category
 
 PER_PAGE = 12
 
@@ -402,3 +402,43 @@ class SubmitProductToArchiveView(LoginRequiredMixin, View):
         product.save(update_fields=["status"])
 
         return redirect("catalog_dashboard:dashboard_product_detail", pk=pk)
+
+
+class CategoryProductsView(ListView):
+    """Контроллер страницы с продуктами определенной категории."""
+
+    model = Product
+    template_name = "catalog/public/category_products.html"
+    context_object_name = "products"
+    paginate_by = PER_PAGE
+
+    def get_queryset(self) -> QuerySet[Product]:
+        """Возвращает отфильтрованные продукты по категории и по статусу."""
+
+        self.category = get_object_or_404(Category, pk=self.kwargs["pk"])
+
+        return get_products_by_category(category=self.category)
+
+    def get_context_data(self, **kwargs) -> dict:
+        """Добавляет кастомный диапазон страниц (page_range) в контекст."""
+
+        context = super().get_context_data(**kwargs)
+
+        # Формирование диапазона страниц, для навигации
+        current_page = context["page_obj"].number
+        total_page = context["paginator"].num_pages
+
+        start_page = max(current_page - 5, 1)
+        end_page = min(current_page + 5, total_page)
+
+        page_range = range(start_page, end_page + 1)
+
+        context["page_range"] = page_range
+
+        # Добавляем объект категории.
+        context["category"] = self.category
+
+        # Добавляем общее количество объектов
+        context["products_count"] = context["paginator"].count
+
+        return context

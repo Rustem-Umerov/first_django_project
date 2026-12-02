@@ -2,7 +2,7 @@ from django.db.models import Q, QuerySet
 
 from users.models import CustomUser
 
-from .models import Product
+from .models import Category, Product
 
 
 def get_accessible_products(
@@ -20,3 +20,11 @@ def get_accessible_products(
 
     # Модератор видит все продукты, кроме чужих черновиков.
     return queryset.exclude(Q(status=Product.Status.DRAFT) & ~Q(author=user))
+
+
+def get_products_by_category(*, category: Category) -> QuerySet[Product]:
+    """
+    Возвращает опубликованные продукты определенной категории.
+    """
+
+    return Product.objects.filter(category=category, status=Product.Status.PUBLISHED)
