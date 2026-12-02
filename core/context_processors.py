@@ -1,4 +1,7 @@
+from django.db.models import QuerySet
 from django.http import HttpRequest
+
+from catalog.models import Category
 
 
 def app_account_context(request: HttpRequest) -> dict[str, bool | str]:
@@ -56,3 +59,13 @@ def app_account_context(request: HttpRequest) -> dict[str, bool | str]:
         "account_url_name": account_url_name,
         "public_url_name": public_url_name,
     }
+
+
+def categories_for_products_context(
+    request: HttpRequest,
+) -> dict[str, QuerySet[Category]]:
+    """
+    Передает в контекст все категории продуктов приложения catalog.
+    """
+
+    return {"categories": Category.objects.all()}
