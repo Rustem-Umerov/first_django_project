@@ -1,7 +1,30 @@
 <div class="d-flex flex-column flex-md-row align-items-center p-3 px-md-4 mb-3 bg-white border-bottom box-shadow">
     <h5 class="my-0 mr-md-auto font-weight-normal ms-5">Skystore</h5>
     <nav class="ms-5">
-        <a class="p-2 btn btn-outline-primary px-4" href="{% url 'catalog_public:home' %}">Каталог</a>
-        <a class="p-2 btn btn-outline-primary px-4 mx-1" href="{% url 'catalog_public:contacts' %}">Контакты</a>
+        <a class="p-2 btn btn-outline-primary px-4 {% if request.resolver_match.url_name == 'home' %}active{% endif %}"
+           href="{% url 'catalog_public:home' %}">Каталог</a>
+
+        <div class="btn-group mx-1">
+            <button type="button"
+                    class="p-2 btn btn-outline-primary px-4 dropdown-toggle {% if request.resolver_match.url_name == 'category_products' %}active{% endif %}"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false">
+                Категории
+            </button>
+
+            <ul class="dropdown-menu">
+                {% for category in categories %}
+                <li>
+                    <a class="dropdown-item"
+                       href="{% url 'catalog_public:category_products' category.pk %}">
+                        {{ category.name }}
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <a class="p-2 btn btn-outline-primary px-4 {% if request.resolver_match.url_name == 'contacts' %}active{% endif %}"
+           href="{% url 'catalog_public:contacts' %}">Контакты</a>
     </nav>
 </div>
