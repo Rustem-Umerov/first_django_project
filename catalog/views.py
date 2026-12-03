@@ -1,6 +1,7 @@
 from typing import cast
 
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.core.cache import cache
 from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -38,7 +39,13 @@ class HomeListViews(ListView):
     def get_queryset(self):
         """Возвращает только опубликованные объекты Product (status=PUBLISHED)"""
 
-        return super().get_queryset().filter(status=Product.Status.PUBLISHED)
+        queryset = cache.get("products_queryset")
+
+        if not queryset:
+            queryset = super().get_queryset().filter(status=Product.Status.PUBLISHED)
+            cache.set("products_queryset", queryset, 60 * 15)
+
+        return queryset
 
     def get_context_data(self, **kwargs) -> dict:
         """Добавляет кастомный диапазон страниц (page_range) в контекст."""
