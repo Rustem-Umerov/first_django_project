@@ -41,7 +41,7 @@ class HomeListViews(ListView):
 
         queryset = cache.get("products_queryset")
 
-        if not queryset:
+        if queryset is None:
             queryset = super().get_queryset().filter(status=Product.Status.PUBLISHED)
             cache.set("products_queryset", queryset, 60 * 15)
 
@@ -422,9 +422,17 @@ class CategoryProductsView(ListView):
     def get_queryset(self) -> QuerySet[Product]:
         """Возвращает отфильтрованные продукты по категории и по статусу."""
 
-        self.category = get_object_or_404(Category, pk=self.kwargs["pk"])
+        category_pk = self.kwargs["pk"]
+        self.category = get_object_or_404(Category, pk=category_pk)
 
-        return get_products_by_category(category=self.category)
+        cache_key = f"category_{category_pk}"
+        queryset = cache.get(cache_key)
+
+        if queryset is None:
+            queryset = get_products_by_category(category=self.category)
+            cache.set(cache_key, queryset, 60 * 15)
+
+        return queryset
 
     def get_context_data(self, **kwargs) -> dict:
         """Добавляет кастомный диапазон страниц (page_range) в контекст."""
