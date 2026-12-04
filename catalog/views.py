@@ -1,10 +1,13 @@
 from typing import cast
 
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.core.cache import cache
 from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import cache_page
 from django.views.generic import (
     CreateView,
     DeleteView,
@@ -18,8 +21,8 @@ from django.views.generic import (
 from users.models import CustomUser
 
 from .forms import ProductFilter, ProductForm
-from .models import Contact, Product
-from .services import get_accessible_products
+from .models import Category, Contact, Product
+from .services import get_accessible_products, get_products_by_category
 
 PER_PAGE = 12
 
@@ -36,7 +39,13 @@ class HomeListViews(ListView):
     def get_queryset(self):
         """Возвращает только опубликованные объекты Product (status=PUBLISHED)"""
 
-        return super().get_queryset().filter(status=Product.Status.PUBLISHED)
+        queryset = cache.get("products_queryset")
+
+        if queryset is None:
+            queryset = super().get_queryset().filter(status=Product.Status.PUBLISHED)
+            cache.set("products_queryset", queryset, 60 * 15)
+
+        return queryset
 
     def get_context_data(self, **kwargs) -> dict:
         """Добавляет кастомный диапазон страниц (page_range) в контекст."""
@@ -97,7 +106,7 @@ class ContactsViews(View):
         )
 
 
-# Классовый контролер для страницы с подробной информацией о товаре
+@method_decorator(cache_page(60 * 15), name="dispatch")
 class ProductDetailView(DetailView):
     """Страница с подробной информацией о продукте."""
 
@@ -400,3 +409,51 @@ class SubmitProductToArchiveView(LoginRequiredMixin, View):
         product.save(update_fields=["status"])
 
         return redirect("catalog_dashboard:dashboard_product_detail", pk=pk)
+
+
+class CategoryProductsView(ListView):
+    """Контроллер страницы с продуктами определенной категории."""
+
+    model = Product
+    template_name = "catalog/public/category_products.html"
+    context_object_name = "products"
+    paginate_by = PER_PAGE
+
+    def get_queryset(self) -> QuerySet[Product]:
+        """Возвращает отфильтрованные продукты по категории и по статусу."""
+
+        category_pk = self.kwargs["pk"]
+        self.category = get_object_or_404(Category, pk=category_pk)
+
+        cache_key = f"category_{category_pk}"
+        queryset = cache.get(cache_key)
+
+        if queryset is None:
+            queryset = get_products_by_category(category=self.category)
+            cache.set(cache_key, queryset, 60 * 15)
+
+        return queryset
+
+    def get_context_data(self, **kwargs) -> dict:
+        """Добавляет кастомный диапазон страниц (page_range) в контекст."""
+
+        context = super().get_context_data(**kwargs)
+
+        # Формирование диапазона страниц, для навигации
+        current_page = context["page_obj"].number
+        total_page = context["paginator"].num_pages
+
+        start_page = max(current_page - 5, 1)
+        end_page = min(current_page + 5, total_page)
+
+        page_range = range(start_page, end_page + 1)
+
+        context["page_range"] = page_range
+
+        # Добавляем объект категории.
+        context["category"] = self.category
+
+        # Добавляем общее количество объектов
+        context["products_count"] = context["paginator"].count
+
+        return context
